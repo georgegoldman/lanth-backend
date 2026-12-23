@@ -110,12 +110,20 @@ func (a *App) checkout(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "product "+p.Name+" is not available")
 			return
 		}
-		total += int64(it.Quantity) * p.Price
+		if p.Stock < it.Quantity {
+			writeError(w, http.StatusBadRequest, fmt.Sprintf("only %d of %s left in stock", p.Stock, p.Name))
+			return
+		}
+		unitPrice := p.Price
+		if p.DiscountPercent > 0 && p.DiscountPercent <= 100 {
+			unitPrice = (p.Price*int64(100-p.DiscountPercent) + 50) / 100
+		}
+		total += int64(it.Quantity) * unitPrice
 		items = append(items, OrderItem{
 			ProductID:   p.ID,
 			Name:        p.Name,
 			Quantity:    it.Quantity,
-			Price:       p.Price,
+			Price:       unitPrice,
 			Size:        it.Size,
 			Color:       it.Color,
 			Image:       strings.TrimSpace(it.Image),
